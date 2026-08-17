@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 244 247 247;
+  --surface: 255 255 255;
+  --surface-2: 234 240 240;
+  --surface-3: 223 232 232;
+  --ink: 14 28 32;
+  --ink-muted: 87 105 109;
+  --ink-faint: 138 153 156;
+  --border: 219 228 228;
+  --teal: 11 109 100;
+  --teal-deep: 8 79 73;
+  --teal-tint: 227 241 238;
+  --amber: 184 116 15;
+  --amber-tint: 250 240 221;
+  --navy: 16 42 61;
+  --navy-tint: 231 237 241;
+  --success: 26 122 82;
+  --success-tint: 228 243 234;
+  --danger: 194 59 46;
+  --danger-tint: 251 233 230;
+  --info: 47 111 237;
+  --info-tint: 232 240 254;
+}
+
+.dark:root {
+  --bg: 7 16 15;
+  --surface: 14 26 27;
+  --surface-2: 19 36 36;
+  --surface-3: 26 47 47;
+  --ink: 234 243 242;
+  --ink-muted: 157 178 177;
+  --ink-faint: 109 131 130;
+  --border: 32 57 58;
+  --teal: 63 194 176;
+  --teal-deep: 42 154 139;
+  --teal-tint: 18 50 48;
+  --amber: 227 169 74;
+  --amber-tint: 46 36 21;
+  --navy: 127 166 194;
+  --navy-tint: 21 37 49;
+  --success: 63 207 146;
+  --success-tint: 18 48 39;
+  --danger: 255 129 113;
+  --danger-tint: 46 22 19;
+  --info: 122 166 255;
+  --info-tint: 16 29 51;
+}
