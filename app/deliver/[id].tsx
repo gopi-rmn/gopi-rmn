@@ -4,7 +4,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 
-import { getRoute, pendingQueueCount, setArrived, setStopStatus, undoStopStatus } from '../../lib/repo';
+import { getRoute, setArrived, setStopStatus, undoStopStatus } from '../../lib/repo';
+import { captureProofPhoto } from '../../lib/proof';
 import { useAppStore } from '../../store/useAppStore';
 import { useTokens } from '../../lib/theme';
 import { estimateFinish, formatTime, stopTally } from '../../lib/timeline';
@@ -111,6 +112,16 @@ export default function ActiveDelivery() {
     await refreshAll();
   }
 
+  async function handlePhoto(stop: Stop) {
+    if (!route) return;
+    const result = await captureProofPhoto(route.id, stop.id);
+    if (!result.ok && result.reason) {
+      Alert.alert('Couldn’t capture photo', result.reason);
+      return;
+    }
+    if (result.ok) await refreshAll();
+  }
+
   if (!route) {
     return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }} />;
   }
@@ -155,6 +166,11 @@ export default function ActiveDelivery() {
                 {activeStop.kind === 'pickup' ? 'Pickup' : 'Delivery'} · {activeStop.packages.length} pkg ·
               </Text>
               <StopColorDot hex={activeStop.customColor} />
+              {activeStop.proof?.photo ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Text style={{ color: t.success, fontSize: 12, fontWeight: '700' }}>✓ Photo</Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -174,7 +190,7 @@ export default function ActiveDelivery() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
               <Button label="Failed" variant="ghost" size="sm" onPress={() => setFailureSheetOpen(true)} />
               <Button label="Skip" variant="ghost" size="sm" onPress={() => handleSkip(activeStop)} />
-              <Button label="Photo" variant="ghost" size="sm" disabled disabledReason="Coming later" />
+              <Button label="Photo" variant="ghost" size="sm" onPress={() => handlePhoto(activeStop)} />
               <Button label="More" variant="ghost" size="sm" disabled disabledReason="Coming later" />
             </View>
           </View>

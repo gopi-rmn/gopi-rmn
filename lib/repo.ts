@@ -242,6 +242,37 @@ export async function listZones(): Promise<{ id: string; name: string; colour: s
   return db.getAllAsync(`SELECT id, name, colour, label FROM delivery_zones`);
 }
 
+export async function listPositions(): Promise<{ id: string; name: string; colour: string; label: string }[]> {
+  const db = await getDb();
+  return db.getAllAsync(`SELECT id, name, colour, label FROM vehicle_positions`);
+}
+
+/** Bulk-assigns Zone, Vehicle Position, and/or stop colour to a set of
+ * stops in one pass — the Organize screen's multi-select action (Build
+ * Bible Chapter 01 §7 / Chapter 03 §10). Zone and Position never overwrite
+ * each other; pass only the fields you want changed. */
+export async function bulkAssignStops(
+  stopIds: string[],
+  fields: { zoneId?: string; positionId?: string; customColor?: string | null }
+) {
+  if (stopIds.length === 0) return;
+  const db = await getDb();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    for (const id of stopIds) {
+      if (fields.zoneId !== undefined) {
+        await db.runAsync(`UPDATE stops SET zoneId = ?, clientUpdatedAt = ? WHERE id = ?`, [fields.zoneId, now, id]);
+      }
+      if (fields.positionId !== undefined) {
+        await db.runAsync(`UPDATE stops SET positionId = ?, clientUpdatedAt = ? WHERE id = ?`, [fields.positionId, now, id]);
+      }
+      if (fields.customColor !== undefined) {
+        await db.runAsync(`UPDATE stops SET customColor = ?, clientUpdatedAt = ? WHERE id = ?`, [fields.customColor, now, id]);
+      }
+    }
+  });
+}
+
 export async function ensureDefaultOrg() {
   const db = await getDb();
   const zoneCount = (await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) as n FROM delivery_zones`))?.n ?? 0;

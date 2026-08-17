@@ -9,6 +9,8 @@ import { useTokens } from '../../lib/theme';
 import { saveRoute } from '../../lib/repo';
 import { optimizeStops } from '../../lib/optimize';
 import { OTTAWA_HOME_BASE, buildDemoDeliveries } from '../../lib/seed';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { getPlaceDetails, searchAddress, type PlaceSuggestion } from '../../lib/places';
 import type { DraftDelivery, EndMode, Package, RoutePlan, Stop } from '../../lib/types';
 import { DEFAULT_PREFERENCES } from '../../lib/types';
 import { Button, IconButton } from '../../components/ui/Button';
@@ -53,6 +55,38 @@ export default function NewRouteWizard() {
   const [postalText, setPostalText] = useState('');
   const [pasteText, setPasteText] = useState('');
 
+  const liveSearch = isSupabaseConfigured();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<PlaceSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    if (!liveSearch || searchQuery.trim().length < 3) {
+      setSearchResults([]);
+      return;
+    }
+    setSearching(true);
+    const handle = setTimeout(() => {
+      searchAddress(searchQuery, draft.start ? { lat: draft.start.lat, lng: draft.start.lng } : undefined)
+        .then(setSearchResults)
+        .finally(() => setSearching(false));
+    }, 250);
+    return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, liveSearch]);
+
+  async function selectSuggestion(s: PlaceSuggestion) {
+    const details = await getPlaceDetails(s.placeId);
+    if (!details) {
+      Alert.alert("Couldn't load that address", 'Try again or add it manually below.');
+      return;
+    }
+    addDelivery(details.formattedAddress || s.label, details.town || townText, details.postal, details.coord, 'verified');
+    setSearchQuery('');
+    setSearchResults([]);
+    setAddSheetOpen(false);
+  }
+
   useEffect(() => {
     AsyncStorage.getItem(DRAFT_KEY).then((raw) => {
       if (raw) {
@@ -70,7 +104,13 @@ export default function NewRouteWizard() {
     if (loaded) AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   }, [draft, loaded]);
 
-  function addDelivery(address: string, town: string, postal: string, coord: { lat: number; lng: number }) {
+  function addDelivery(
+    address: string,
+    town: string,
+    postal: string,
+    coord: { lat: number; lng: number },
+    verification: 'verified' | 'manual' = 'manual'
+  ) {
     setDraft((d) => {
       const key = normalizedKey(address, postal);
       const existingIdx = d.deliveries.findIndex((del) => normalizedKey(del.address, del.postal) === key);
@@ -92,7 +132,7 @@ export default function NewRouteWizard() {
             postal,
             coord,
             packageCount: 1,
-            addressVerification: 'manual',
+            addressVerification: verification,
             kind: 'delivery',
             packages: [{ id: `pkg_${id}`, trackingId: '', size: 'M', weightKg: 1, priority: false, colour: 'slate', colourLabel: 'Unassigned' }],
           },
@@ -314,8 +354,29 @@ export default function NewRouteWizard() {
 
       <Sheet visible={addSheetOpen} onClose={() => setAddSheetOpen(false)} title="Add an address">
         <View style={{ gap: 10, paddingBottom: 8 }}>
-          <ComingLater label="Live address autocomplete" />
-          <TextInput value={addrText} onChangeText={setAddrText} placeholder="Street address" placeholderTextColor={t.inkFaint} className="h-11 rounded-xl border border-border bg-surface px-3 text-ink" autoFocus />
+          {liveSearch ? (
+            <>
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search a Canadian address"
+                placeholderTextColor={t.inkFaint}
+                className="h-11 rounded-xl border border-border bg-surface px-3 text-ink"
+                autoFocus
+              />
+              {searching ? <Text style={{ color: t.inkFaint, fontSize: 12 }}>Searching…</Text> : null}
+              {searchResults.map((r) => (
+                <Pressable key={r.placeId} onPress={() => selectSuggestion(r)} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: t.border }}>
+                  <Text style={{ color: t.ink, fontSize: 14, fontWeight: '600' }}>{r.label}</Text>
+                  <Text style={{ color: t.inkMuted, fontSize: 12 }}>{r.secondary}</Text>
+                </Pressable>
+              ))}
+              <Text style={{ color: t.inkFaint, fontSize: 11.5, marginTop: 4 }}>No match? Add it manually:</Text>
+            </>
+          ) : (
+            <ComingLater label="Live address autocomplete — add a Supabase project to enable" />
+          )}
+          <TextInput value={addrText} onChangeText={setAddrText} placeholder="Street address" placeholderTextColor={t.inkFaint} className="h-11 rounded-xl border border-border bg-surface px-3 text-ink" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TextInput value={townText} onChangeText={setTownText} placeholder="Town" placeholderTextColor={t.inkFaint} className="flex-1 h-11 rounded-xl border border-border bg-surface px-3 text-ink" />
             <TextInput value={postalText} onChangeText={setPostalText} placeholder="Postal code" placeholderTextColor={t.inkFaint} className="flex-1 h-11 rounded-xl border border-border bg-surface px-3 text-ink" />

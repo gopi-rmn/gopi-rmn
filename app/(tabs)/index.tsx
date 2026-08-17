@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
@@ -7,6 +7,8 @@ import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { useAppStore, activeRoute, mostRecentPastRoute } from '../../store/useAppStore';
 import { useTokens } from '../../lib/theme';
 import { estimateFinish, formatTime, stopTally } from '../../lib/timeline';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { syncNow } from '../../lib/sync';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -47,6 +49,19 @@ export default function Dashboard() {
   const refreshRoutes = useAppStore((s) => s.refreshRoutes);
   const loadDemoData = useAppStore((s) => s.loadDemoData);
   const hydrated = useAppStore((s) => s.hydrated);
+  const [syncing, setSyncing] = useState(false);
+
+  async function handleSync() {
+    if (!isSupabaseConfigured()) {
+      await refreshRoutes();
+      return;
+    }
+    setSyncing(true);
+    const result = await syncNow();
+    setSyncing(false);
+    if (!result.ok) Alert.alert("Couldn't sync", result.reason ?? 'Try again later.');
+    await refreshRoutes();
+  }
 
   const active = useMemo(() => activeRoute(routes), [routes]);
   const reuseCandidate = useMemo(() => mostRecentPastRoute(routes), [routes]);
@@ -152,14 +167,16 @@ export default function Dashboard() {
           <Text className="text-amber text-[12.5px] font-bold flex-shrink">
             {pendingCount} pending update{pendingCount === 1 ? '' : 's'}
           </Text>
-          <Button label="Sync" size="sm" onPress={refreshRoutes} />
+          <Button label="Sync" size="sm" loading={syncing} onPress={handleSync} />
         </View>
       ) : null}
 
       {routes.length === 0 && !active ? null : (
         <View className="flex-row items-center gap-1.5 mt-6 opacity-70">
           <Icon name="cloud" size={14} color={t.inkFaint} />
-          <Text className="text-ink-faint text-[11.5px]">Synced locally &middot; cloud sync coming later</Text>
+          <Text className="text-ink-faint text-[11.5px]">
+            {isSupabaseConfigured() ? 'Local-first · tap Sync to push to the cloud' : 'Synced locally · cloud sync coming later'}
+          </Text>
         </View>
       )}
     </ScrollView>

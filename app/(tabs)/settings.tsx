@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 
 import { useAppStore } from '../../store/useAppStore';
 import { useTokens } from '../../lib/theme';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { syncNow } from '../../lib/sync';
 import { ComingLater } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 
@@ -37,6 +40,19 @@ export default function Settings() {
   const loadDemoData = useAppStore((s) => s.loadDemoData);
   const pendingCount = useAppStore((s) => s.pendingCount);
   const refreshRoutes = useAppStore((s) => s.refreshRoutes);
+  const [syncing, setSyncing] = useState(false);
+
+  async function handleSync() {
+    if (!isSupabaseConfigured()) {
+      await refreshRoutes();
+      return;
+    }
+    setSyncing(true);
+    const result = await syncNow();
+    setSyncing(false);
+    Alert.alert(result.ok ? 'Synced' : "Couldn't sync", result.ok ? `${result.pushed ?? 0} route(s) pushed.` : result.reason ?? 'Try again later.');
+    await refreshRoutes();
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -85,6 +101,8 @@ export default function Settings() {
 
         <Section title="Data">
           <Row label="Pending updates" value={String(pendingCount)} onPress={refreshRoutes} />
+          <Row label="Cloud sync" value={isSupabaseConfigured() ? 'Configured' : 'Not configured'} />
+          <Button label="Sync now" variant="secondary" loading={syncing} onPress={handleSync} />
           <Button label="Load Ottawa demo data" variant="secondary" onPress={loadDemoData} />
         </Section>
 
