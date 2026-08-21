@@ -138,7 +138,7 @@ export default function ActiveDelivery() {
         <Text style={{ color: t.ink, fontWeight: '800', fontSize: 13 }}>{tally.pending} left</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Pressable
-            onPress={() => Alert.alert('Sync queue', `${route.stops.length ? '' : ''}Pending updates are stored locally and sync automatically when you're online.`)}
+            onPress={() => Alert.alert('Sync queue', "Pending updates are stored locally and sync automatically when you're online.")}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.surface2, borderRadius: 999, paddingHorizontal: 9, height: 26 }}
           >
             <Text style={{ fontSize: 11.5, fontWeight: '700', color: t.inkMuted }}>
